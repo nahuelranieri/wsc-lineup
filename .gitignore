@@ -1,0 +1,14 @@
+# frames, APKs y artefactos de la sonda
+build/
+*.raw
+*.apk
+
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# node (fase 3)
+node_modules/
+.env
