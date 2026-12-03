@@ -20,13 +20,17 @@ Dos incógnitas mandan sobre el diseño, y ninguna se puede resolver leyendo doc
 
 Objetivo: saber si esto es viable antes de escribir lógica.
 
-- [x] Identificar el juego y su paquete (`com.monkeyibrow.worldsoccerchamps`, a confirmar).
-- [x] Instalar adb sin root en tpad-server (platform-tools 37.0.3, `~/.hermes/tools/`).
+- [x] Identificar el juego y su paquete: `com.monkeyibrow.worldsoccerchamps`, instalado.
+- [x] Instalar adb sin sudo en tpad-server (platform-tools 37.0.3, `~/.hermes/tools/`)
+      y en la PC del usuario (`adb` 1.0.41 + `android-sdk-platform-tools-common` en Mint).
 - [x] Escribir la sonda de FLAG_SECURE con captura cruda y control contra el launcher
       (`agent/probe.py`), con selftest que corre sin teléfono.
-- [ ] Correr la sonda con el teléfono enchufado y el juego en pantalla.
-- [ ] **Criterio de aceptación:** veredicto `capturable` o `FLAG_SECURE probable`
-      con evidencia (frames guardados), no una impresión.
+- [x] **Corrida real (2026-12-03)** en SM-S901E (Galaxy S22), Android 16 / SDK 36,
+      1080x2340, juego en landscape 2340x1080. Captura nativa del usuario: la imagen se ve.
+      Sonda: `negro=0.1%`, luma 59.85, 5392 colores, **veredicto `capturable`**.
+      `dumpsys window`: el bit 0x2000 no aparece en ninguna ventana.
+- [x] **Criterio de aceptación cumplido:** veredicto con evidencia (frame guardado), no impresión.
+- [x] Motor identificado: **Cocos2d-x** (`org.cocos2dx.cpp.AppActivity`), no Unity.
 - [ ] Cronometrar un ciclo completo a mano: poner alineación → volver → botón → leer.
       De ese número sale cuántas evaluaciones por hora tenemos.
 - [ ] Contar jugadores del plantel y formaciones disponibles.
@@ -66,7 +70,7 @@ afuera por WebSocket. Un teléfono atiende un pedido a la vez: cola con un solo 
 | backend junto al USB | un server remoto no puede hablar con el teléfono; se resuelve con agente saliente por WebSocket |
 | frame crudo, no PNG | `screencap` sin `-p` da píxeles listos para analizar: cero dependencias, ~200 ms por frame |
 | capturar el launcher como control | distingue "ventana censurada" de "pantalla apagada", gratis y sin ambigüedad |
-| medir antes de descompilar | 20-30 evaluaciones empíricas cuestan minutos; el reversing de IL2CPP cuesta horas |
+| medir antes de descompilar | 20-30 evaluaciones empíricas cuestan minutos; el reversing cuesta horas (y el motor es Cocos2d-x, no Unity: ver docs/decompilar-apk.md) |
 
 ## Preguntas abiertas (para el usuario)
 
@@ -78,7 +82,8 @@ afuera por WebSocket. Un teléfono atiende un pedido a la vez: cola con un solo 
 
 ## Riesgos
 
-- **FLAG_SECURE** — se resuelve en Fase 0; si aparece, el plan B es emulador o assets.
+- **FLAG_SECURE** — descartado el 2026-12-03 con dos evidencias (captura nativa visible y
+  sonda `capturable`). Si una actualización del juego lo activa, `probe.py check` lo detecta.
 - **Deriva de UI** — una actualización del juego mueve botones y rompe la navegación.
   Mitigación: verificación de pantalla en cada paso, y templates versionados por build.
 - **Medias repetidas** — si dos alineaciones distintas dan el mismo número, el juego

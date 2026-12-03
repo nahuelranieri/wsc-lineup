@@ -1,71 +1,83 @@
-# Plan B: leer la fórmula del APK en vez de medirla
+# Plan B: leer los datos del APK
 
-Sólo tiene sentido si el test de separabilidad (Fase 2) sale ambiguo, o si FLAG_SECURE
-bloquea la captura. Medir empíricamente es más barato: 20-30 evaluaciones cuestan minutos,
-mientras que el reversing de Unity IL2CPP cuesta horas.
+**Motor confirmado el 2026-12-03: Cocos2d-x, no Unity.** La ventana en foco es
+`com.monkeyibrow.worldsoccerchamps/org.cocos2dx.cpp.AppActivity`. Eso invalida todo el
+plan B anterior (Il2CppDumper, Mono, Ghidra sobre IL2CPP) y en general lo abarata: los
+juegos Cocos2d-x suelen llevar los datos en `assets/` como plist/JSON/CSV, y la lógica
+en JS o Lua en vez de binario nativo.
 
-## Paso 0 — el APK correcto
+Sólo vale la pena si el test de separabilidad (Fase 2) sale ambiguo. Medir 20-30
+alineaciones cuesta minutos; esto cuesta horas.
 
-No de un espejo: del teléfono, así coincide con tu versión y tu partida.
+## Paso 0 — el APK del teléfono (no de un espejo)
 
 ```bash
 python3 agent/probe.py apk --out build/apk
-# equivalente a:
-#   adb shell pm path com.monkeyibrow.worldsoccerchamps
-#   adb pull <ruta>/base.apk
 ```
 
-## Paso 1 — identificar el motor (define todo lo demás)
+## Paso 1 — qué sabor de Cocos2d-x
+
+Hay tres, y cada uno se trabaja distinto:
 
 ```bash
-python3 -c "import zipfile,sys; z=zipfile.ZipFile(sys.argv[1]); print('\n'.join(z.namelist()))" \
-  build/apk/base.apk | grep -E "libil2cpp|libunity|Managed/|\.pck|libflutter|assets/"
+python3 -c "import zipfile,sys;z=zipfile.ZipFile(sys.argv[1]);print('\n'.join(n for n in z.namelist() if n.startswith(('lib/','assets/'))))" \
+  build/apk/*.apk | head -60
 ```
 
-| lo que aparece | motor | costo |
+| lo que aparece | sabor | qué hacer |
 |---|---|---|
-| `lib/*/libil2cpp.so` + `assets/bin/Data/Managed/Metadata/global-metadata.dat` | Unity IL2CPP | 2-4 h hasta el dump; la lógica real cuesta más |
-| `assets/bin/Data/Managed/*.dll` | Unity Mono | ~30 min, los DLL se leen casi como fuente |
-| `lib/*/libflutter.so` | Flutter | el juego no está acá; cambia el enfoque |
-| `assets/*.pck` | Godot | se puede desempaquetar con gdsdecomp |
+| `lib/*/libcocos2djs.so` + `assets/src/*.js` + `project.json` | Cocos2d-x JS | el más fácil: leer el JS (paso 3) |
+| `lib/*/libcocos2dlua.so` + `assets/src/*.lua` | Cocos2d-x Lua | decompilar con unluac/luadec |
+| `lib/*/libcocos2dcpp.so` | Cocos2d-x C++ | el más duro: strings y Ghidra |
 
-## Paso 2 — antes del código, los assets
+Ojo: la actividad se llama `cpp.AppActivity` en los tres casos, porque es la clase de
+arranque de la plantilla. El nombre de la actividad **no** dice el sabor: hay que mirar
+las librerías.
 
-Este juego soporta datapacks con CSV. Si los ratings del plantel son **datos** y no
-código, se leen del `assets/`, sin descompilar nada:
+## Paso 2 — assets antes que código
 
-```bash
-adb exec-out run-as com.monkeyibrow.worldsoccerchamps ls -R files/ 2>/dev/null | head -50
-```
+Muchos juegos de fútbol llevan la tabla de jugadores y sus ratings como datos, no como
+lógica. Buscar en `assets/`:
 
-- `run-as` sólo funciona en builds debug; si falla, se mira dentro del APK.
-- Buscar CSV/JSON con nombres de jugadores, `overall`, `rating`, `defense`.
+- `.plist`, `.json`, `.csv`, `.xml` con nombres de jugadores, `overall`, `rating`, `skill`
+- `project.json` (Cocos2d-x JS): dice versión y si el código está cifrado
+- datapacks: el juego soporta CSV, así que puede haber un paquete de datos aparte
 
-## Paso 3 — según la rama
+Este es el atajo que puede ahorrarnos el OCR entero: si los ratings del plantel son
+datos legibles, la alineación óptima se calcula offline y el teléfono sólo se usa para
+verificar la mejor encontrada.
 
-**Mono:** `ilspycmd` o dnSpy sobre los DLL. Buscar `Calculate*`, `Get*Rating`,
-`TeamStrength`, `LineupStrength`, y constantes raras (divisiones por 11, promedios).
+## Paso 3 — según el sabor
 
-**IL2CPP:**
+**JS (`libcocos2djs.so`):** `assets/src/*.js` suele estar en texto plano o minificado.
+Si `project.json` trae `"encrypted": true`, el cifrado típico es XXTEA y la clave está
+embebida como string en `libcocos2djs.so` — sale con `strings`. Si los archivos son
+`.jsc`, es bytecode de SpiderMonkey: desensamblable, pero es la rama larga.
 
-1. `Il2CppDumper` sobre `global-metadata.dat` + `libil2cpp.so` → `dump.cs` con clases,
-   métodos y offsets. **Da estructura y nombres, no cuerpos de código.**
-2. Para la lógica real: Ghidra sobre el `.so` usando los símbolos del dump (ARM64,
-   paciencia), o **Frida** enganchando la función en runtime y mirando qué valores
-   entran y salen. Frida es mucho más rápido para identificar cómo se calcula la media.
-3. Chequeo barato sin descompilar: `strings libil2cpp.so | grep -i midfield` para ver
-   si los nombres sobrevivieron.
+**Lua:** los `.lua` suelen estar compilados con luac (5.1 o 5.3). `unluac` (Java) o
+`luadec` los devuelven a fuente legible. Mirá la firma del bytecode (`\x1bLua` + versión)
+para elegir la herramienta.
 
-## Costo de herramientas
+**C++:** `strings libcocos2dcpp.so | grep -iE "midfield|defense|attack|rating|lineup"`.
+Los nombres de métodos sobreviven si no está ofuscado. Después Ghidra sobre ARM64: es
+la vía de mayor esfuerzo y la última que probaría.
 
-En tpad-server hay adb (instalado sin root en `~/.hermes/tools/platform-tools`), `curl`,
-`python3` y Node. **No hay java, unzip, dotnet ni ghidra** — verificado. Se instalan
-sin sudo (~700 MB), pero con 3.7 GB de RAM Ghidra va a ir lento: mejor descomprimir en
-la PC y traer sólo los archivos que interesan.
+## Paso 4 — si los ratings vienen del servidor
 
-## Lo que hay que encontrar
+Señal de alarma: si el juego necesita red para mostrarte las tres medias, o si los
+números cambian de una sesión a otra sin tocar la alineación. Ahí ni los assets ni el
+código dan la fórmula, y la única vía es medir empíricamente (que es lo que ya hacemos).
 
-- El método que arma el rating de una línea a partir de los jugadores de esa línea.
+## Qué hay que encontrar
+
+- El método que calcula el rating de una línea a partir de sus jugadores.
 - Si usa promedio, suma, o pesos distintos por posición.
 - Si la posición natural del jugador entra en la cuenta (esto define el test de separabilidad).
-- Si el portero juega un rol aparte en la defensa.
+- Si el portero pesa aparte en la defensa.
+
+## Herramientas en tpad-server
+
+Hay adb (sin sudo), `curl`, `python3`, Node, `jq` y `gh`. **No hay java, unzip, dotnet,
+ghidra ni binutils** — verificado. `unzip` se reemplaza con el módulo `zipfile` de
+Python; para `strings` alcanza un one-liner de Python. Java sólo hace falta si el sabor
+resulta Lua y querés `unluac`.

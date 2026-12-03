@@ -39,8 +39,9 @@ import time
 
 # --- constantes del proyecto -------------------------------------------------
 
-# World Soccer Champs (Monkey I-Brow Studios). Confirmado por el usuario, version
-# exacta a verificar contra `pm list packages` en el telefono.
+# World Soccer Champs (Monkey I-Brow Studios). Confirmado en dispositivo el 2026-12-03:
+# SM-S901E (Galaxy S22), Android 16 / SDK 36, 1080x2340, juego en landscape (2340x1080),
+# actividad org.cocos2dx.cpp.AppActivity -> motor Cocos2d-x, NO Unity.
 DEFAULT_PKG = "com.monkeyibrow.worldsoccerchamps"
 
 FLAG_SECURE = 0x00002000
@@ -156,12 +157,21 @@ def parse_raw(buf: bytes, step_target: int = 250_000) -> dict:
     }
 
 
-def capture_raw(adb: str, serial: str | None) -> bytes:
+def capture_raw(adb: str, serial: str | None, attempts: int = 3) -> bytes:
+    """Captura con reintentos: `screencap` devuelve rc=255 y 0 bytes de vez en cuando
+    (pantalla bloqueandose, SurfaceFlinger ocupado, transicion de actividad)."""
     cmd = [adb] + (["-s", serial] if serial else []) + ["exec-out", "screencap"]
-    rc, data = run_bytes(cmd)
-    if rc != 0 or not data:
-        raise RuntimeError(f"`adb exec-out screencap` fallo (rc={rc}, {len(data or b'')} bytes)")
-    return data
+    last = (0, 0)
+    for i in range(attempts):
+        rc, data = run_bytes(cmd)
+        if rc == 0 and data and len(data) > 12:
+            return data
+        last = (rc, len(data or b""))
+        if i < attempts - 1:
+            time.sleep(0.8)
+    raise RuntimeError(
+        f"`adb exec-out screencap` fallo {attempts} veces (ultimo: rc={last[0]}, {last[1]} bytes). "
+        "Suele ser pantalla apagada/bloqueada, o el telefono ocupado en una transicion.")
 
 
 def maybe_png(raw_path: str, stats: dict) -> str | None:
