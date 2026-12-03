@@ -16,8 +16,11 @@ ni webapp, ni base de datos. Primero hay que saber si la pantalla se puede leer.
 
 ```
 agent/probe.py        sonda de Fase 0: dispositivo, FLAG_SECURE, captura y análisis de frames
-agent/README.md       cómo correrla en tu PC
+agent/vision.py       capa de visión: detecta badges de jugador y lee sus ratings
+agent/templates/      plantillas de dígitos (una por forma de glifo observada)
+agent/README.md       cómo correr la sonda en tu PC
 docs/flag-secure.md   qué es FLAG_SECURE, cómo se confirma, qué hacer si aparece
+docs/vision.md        cómo se detectan y leen los números de la pantalla
 docs/decompilar-apk.md  plan B: leer la fórmula del APK en vez de medirla
 docs/plan.md          fases, criterios de aceptación y preguntas abiertas
 build/                frames capturados y APKs (ignorado por git)
