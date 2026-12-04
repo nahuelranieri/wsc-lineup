@@ -30,8 +30,59 @@ Queda abierto, por orden de importancia para el optimizador:
   65 que con 4 de 65 y un PO de 66).
 - **Regla exacta en el .5** (un promedio 65.50 puede mostrarse como 65 o 66).
 
-## Lo que se verificó (evidencia directa)
+## CONFIRMADO — medición 2 (2026-12-03): penalización por posición
 
+Tres manipulaciones sobre la misma alineación, valores que mostró el juego:
+
+| # | cambio | defensa | medio | ataque |
+|---|---|---|---|---|
+| 1 | Menéndez (62, delantero) al slot de Corda (65, defensor) → Corda al ataque | 62 | 67 | 62 |
+| 2 | Menéndez al slot de Kabalin (66, medio) → Kabalin al ataque | 65 | 62 | 63 |
+| 3 | Borrell (60, defensor) al arco | 56 | 67 | 65 |
+
+Con un modelo de **penalización plana P** para cualquier jugador de campo fuera de su
+posición, y **PG** para un no-arquero en el arco:
+
+```
+exp1: def = (65·3 + (62-P))/4     medio = (66+68+66)/3   at = (66+66+(65-P))/3
+exp2: def = (65·4)/4              medio = (68+66+(62-P))/3   at = (66+66+(66-P))/3
+exp3: def = (65·4 + (60-PG))/5    medio = (66+68+66)/3   at = (62+66+66)/3
+```
+
+Buscando qué P reproduce los tres números observados en los experimentos 1 y 2, **el
+único entero que encaja es P = 10**. Con P = 10 las dos predicciones salen exactas:
+
+- exp1 → (62, 67, 62) y el juego dijo (62, 67, 62)
+- exp2 → (65, 62, 63) y el juego dijo (65, 62, 63)
+
+Es decir: **jugar fuera de posición cuesta 10 puntos de rating efectivo**, y el castigo
+parece plano, no escalado por distancia (delantero a defensa y delantero a medio costaron
+lo mismo). Un 75 fuera de puesto rinde 65 — menos que un 68 natural.
+
+El experimento 3 prueba además que **el arquero sí entra en el promedio de la defensa**:
+si no contara, la defensa habría quedado en 65 y quedó en 56. Con el arco incluido, la
+penalización del no-arquero cae en un rango de 38 a 42 puntos (el promedio sobre 5 slots
+pierde resolución); falta una medición más para fijarla.
+
+## Modelo actual del juego
+
+```
+rating_efectivo(jugador, slot) = OVR - P( posiciones_naturales(jugador), slot )
+   P = 0   si el slot es una de sus posiciones naturales
+   P = 10  si es jugador de campo en un slot de otra posición
+   P ≈ 40  si no es arquero y va al arco (rango 38-42)
+
+media_linea = round( promedio de rating_efectivo de los slots de esa línea )
+   defensa incluye al arco; medio y ataque no.
+```
+
+La optimización, entonces, es un **problema de asignación**: matriz de costos
+jugador × slot, maximizar la suma (o el criterio que se elija) de las tres medias. Nada
+de búsqueda a ciegas.
+
+
+
+## Lo que se verificó (evidencia directa)
 
 - **Los datapacks son cosméticos.** Descargué un datapack real de la comunidad
   (`Brazil-2014-WSC-DataPack`, 21 MB, 5.363 archivos) y revisé sus CSV: `players.csv`
