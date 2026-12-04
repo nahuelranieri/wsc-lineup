@@ -2,7 +2,36 @@
 
 Fecha: 2026-12-03. Todo lo de acá está etiquetado por fuerza de evidencia.
 
+## CONFIRMADO — medición 1 (2026-12-03)
+
+Alineación 4-3-3 de la captura, ratings leídos por visión, valores que muestra el juego:
+**def 65 · med 67 · ataque 65**.
+
+| línea | jugadores | promedio | predicho (redondeo) | mostrado |
+|---|---|---|---|---|
+| defensa | 65, 65, 65, 65 (+ PO 66) | 65.00 | 65 | 65 |
+| mediocampo | 66, 68, 66 | 66.67 | 67 | 67 |
+| ataque | 62, 66, 66 | 64.67 | 65 | 65 |
+
+Coincide en las tres. Consecuencias:
+
+1. **Cada media es el promedio de los ratings de los slots de esa línea.**
+2. **Redondea al entero más cercano, no trunca** (64.67 → 65, un truncado habría dado 64).
+3. **El mediocampo no aporta a la defensa ni al ataque** en el número mostrado: si
+   aportara, la defensa habría salido por encima de 65. La afirmación de Reddit sobre
+   que "el mediocampo contribuye a ambos" queda descartada a nivel de estos tres
+   números (podría afectar el simulador del partido, que es otra cosa).
+
+Queda abierto, por orden de importancia para el optimizador:
+
+- **Penalización por jugar fuera de posición** (lo que hace que la mejor alineación no
+  sea simplemente "los once mejores").
+- **Si el arquero entra en el promedio de la defensa** (65 da igual con 4 defensores de
+  65 que con 4 de 65 y un PO de 66).
+- **Regla exacta en el .5** (un promedio 65.50 puede mostrarse como 65 o 66).
+
 ## Lo que se verificó (evidencia directa)
+
 
 - **Los datapacks son cosméticos.** Descargué un datapack real de la comunidad
   (`Brazil-2014-WSC-DataPack`, 21 MB, 5.363 archivos) y revisé sus CSV: `players.csv`
