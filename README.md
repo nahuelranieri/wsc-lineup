@@ -9,8 +9,9 @@ y confiable, podemos buscar la mejor para el plantel que tengas, en vez de proba
 - Plano de control (UI, historial, cola de trabajos): este server.
 - Plano de ejecución (adb + el teléfono por USB): la PC donde está enchufado el teléfono.
 
-Estado: **Fase 0 — sonda de pantalla**. Todavía no hay lógica de optimización,
-ni webapp, ni base de datos. Primero hay que saber si la pantalla se puede leer.
+Estado: **fase de medición**. La captura y la lectura de ratings ya funcionan; todavía
+no hay lógica de optimización, ni webapp, ni base de datos. Resumen del avance y de lo
+que falta en `docs/estado-2026-12-30.md`.
 
 ## Estructura
 
